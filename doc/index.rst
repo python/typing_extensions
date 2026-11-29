@@ -800,12 +800,52 @@ Special typing primitives
 Abstract Base Classes
 ~~~~~~~~~~~~~~~~~~~~~
 
+The generator and context manager aliases in this section backport the default
+type arguments added in Python 3.13.
+
+.. class:: AsyncContextManager
+
+   See :py:class:`typing.AsyncContextManager`. In ``typing`` since 3.5.4 and 3.6.2.
+
+   .. versionchanged:: 4.12.0
+
+      ``AsyncContextManager`` now has an optional second parameter, defaulting to
+      ``Optional[bool]``, signifying the return type of the ``__aexit__`` method.
+
+.. class:: AsyncGenerator
+
+   See :py:class:`typing.AsyncGenerator`. In ``typing`` since 3.6.1.
+
+   .. versionchanged:: 4.12.0
+
+      The second type parameter is now optional (it defaults to ``None``).
+
 .. class:: Buffer
 
    See :py:class:`collections.abc.Buffer`. Added to the standard library
    in Python 3.12.
 
    .. versionadded:: 4.6.0
+
+.. class:: ContextManager
+
+   See :py:class:`typing.ContextManager`. In ``typing`` since 3.5.4.
+
+   .. versionchanged:: 4.12.0
+
+      ``ContextManager`` now has an optional second parameter, defaulting to
+      ``Optional[bool]``, signifying the return type of the ``__exit__`` method.
+
+.. class:: Generator
+
+   See :py:class:`typing.Generator`.
+
+   .. versionadded:: 4.7.0
+
+   .. versionchanged:: 4.12.0
+
+      The second type and third type parameters are now optional
+      (they both default to ``None``).
 
 Protocols
 ~~~~~~~~~
@@ -1323,8 +1363,8 @@ Sentinel objects
 Pure aliases
 ~~~~~~~~~~~~
 
-Most of these are simply re-exported from the :mod:`typing` module on all supported
-versions of Python, but all are listed here for completeness.
+These names are re-exported directly from :mod:`typing` on all supported
+versions of Python where they are available.
 
 .. class:: AbstractSet
 
@@ -1337,23 +1377,6 @@ versions of Python, but all are listed here for completeness.
    See :py:data:`typing.AnyStr`.
 
    .. versionadded:: 4.7.0
-
-.. class:: AsyncContextManager
-
-   See :py:class:`typing.AsyncContextManager`. In ``typing`` since 3.5.4 and 3.6.2.
-
-   .. versionchanged:: 4.12.0
-
-      ``AsyncContextManager`` now has an optional second parameter, defaulting to
-      ``Optional[bool]``, signifying the return type of the ``__aexit__`` method.
-
-.. class:: AsyncGenerator
-
-   See :py:class:`typing.AsyncGenerator`. In ``typing`` since 3.6.1.
-
-   .. versionchanged:: 4.12.0
-
-      The second type parameter is now optional (it defaults to ``None``).
 
 .. class:: AsyncIterable
 
@@ -1399,15 +1422,6 @@ versions of Python, but all are listed here for completeness.
 
    .. versionadded:: 4.7.0
 
-.. class:: ContextManager
-
-   See :py:class:`typing.ContextManager`. In ``typing`` since 3.5.4.
-
-   .. versionchanged:: 4.12.0
-
-      ``ContextManager`` now has an optional second parameter, defaulting to
-      ``Optional[bool]``, signifying the return type of the ``__exit__`` method.
-
 .. class:: Coroutine
 
    See :py:class:`typing.Coroutine`. In ``typing`` since 3.5.3.
@@ -1441,17 +1455,6 @@ versions of Python, but all are listed here for completeness.
    See :py:class:`typing.FrozenSet`.
 
    .. versionadded:: 4.7.0
-
-.. class:: Generator
-
-   See :py:class:`typing.Generator`.
-
-   .. versionadded:: 4.7.0
-
-   .. versionchanged:: 4.12.0
-
-      The second type and third type parameters are now optional
-      (they both default to ``None``).
 
 .. class:: Generic
 
