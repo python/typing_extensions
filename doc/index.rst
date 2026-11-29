@@ -800,25 +800,29 @@ Special typing primitives
 Abstract Base Classes
 ~~~~~~~~~~~~~~~~~~~~~
 
-The generator and context manager aliases in this section backport the default
-type arguments added in Python 3.13.
-
 .. class:: AsyncContextManager
 
    See :py:class:`typing.AsyncContextManager`. In ``typing`` since 3.5.4 and 3.6.2.
 
+   ``typing_extensions`` backports the optional second type parameter added
+   in Python 3.13. It specifies the type of the result of awaiting
+   ``__aexit__()`` and defaults to ``bool | None``.
+
    .. versionchanged:: 4.12.0
 
-      ``AsyncContextManager`` now has an optional second parameter, defaulting to
-      ``Optional[bool]``, signifying the return type of the ``__aexit__`` method.
+      Added the second type parameter.
 
 .. class:: AsyncGenerator
 
    See :py:class:`typing.AsyncGenerator`. In ``typing`` since 3.6.1.
 
+   ``typing_extensions`` backports the Python 3.13 default of ``None`` for
+   the second type parameter (the send type). This makes ``AsyncGenerator[int]``
+   equivalent to ``AsyncGenerator[int, None]``.
+
    .. versionchanged:: 4.12.0
 
-      The second type parameter is now optional (it defaults to ``None``).
+      Made the second type parameter optional.
 
 .. class:: Buffer
 
@@ -831,21 +835,27 @@ type arguments added in Python 3.13.
 
    See :py:class:`typing.ContextManager`. In ``typing`` since 3.5.4.
 
+   ``typing_extensions`` backports the optional second type parameter added
+   in Python 3.13. It specifies the return type of ``__exit__()`` and
+   defaults to ``bool | None``.
+
    .. versionchanged:: 4.12.0
 
-      ``ContextManager`` now has an optional second parameter, defaulting to
-      ``Optional[bool]``, signifying the return type of the ``__exit__`` method.
+      Added the second type parameter.
 
 .. class:: Generator
 
-   See :py:class:`typing.Generator`.
+   See :py:class:`typing.Generator`. In ``typing`` since 3.5.
+
+   ``typing_extensions`` backports the Python 3.13 defaults for the second
+   (send) and third (return) type parameters. Both default to ``None``, so
+   ``Generator[int]`` is equivalent to ``Generator[int, None, None]``.
 
    .. versionadded:: 4.7.0
 
    .. versionchanged:: 4.12.0
 
-      The second type and third type parameters are now optional
-      (they both default to ``None``).
+      Made the second and third type parameters optional.
 
 Protocols
 ~~~~~~~~~
