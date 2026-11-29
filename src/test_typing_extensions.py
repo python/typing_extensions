@@ -23,6 +23,7 @@ import warnings
 from collections import defaultdict
 from functools import lru_cache
 from pathlib import Path
+from types import NoneType
 from unittest import TestCase, main, skipIf, skipUnless
 from unittest.mock import patch
 
@@ -107,7 +108,6 @@ from typing_extensions import (
     type_repr,
 )
 
-NoneType = type(None)
 T = TypeVar("T")
 KT = TypeVar("KT")
 VT = TypeVar("VT")
@@ -152,7 +152,7 @@ GOOD_TYPEVARTUPLE_REPR_EXPECTED = (
 
 skip_if_py313_beta_1 = skipIf(
     sys.version_info[:5] == (3, 13, 0, 'beta', 1),
-    "Bugfixes will be released in 3.13.0b2"
+    "Fixed in 3.13.0b2"
 )
 
 ANN_MODULE_SOURCE = '''\
@@ -557,10 +557,7 @@ class NoReturnTests(BottomTypeTestsMixin, BaseTestCase):
     bottom_type = NoReturn
 
     def test_repr(self):
-        if hasattr(typing, 'NoReturn'):
-            self.assertEqual(repr(NoReturn), 'typing.NoReturn')
-        else:
-            self.assertEqual(repr(NoReturn), 'typing_extensions.NoReturn')
+        self.assertEqual(repr(NoReturn), 'typing.NoReturn')
 
     def test_get_type_hints(self):
         def some(arg: NoReturn) -> NoReturn: ...
@@ -1063,15 +1060,11 @@ class ClassVarTests(BaseTestCase):
             ClassVar[int][str]
 
     def test_repr(self):
-        if hasattr(typing, 'ClassVar'):
-            mod_name = 'typing'
-        else:
-            mod_name = 'typing_extensions'
-        self.assertEqual(repr(ClassVar), mod_name + '.ClassVar')
+        self.assertEqual(repr(ClassVar), 'typing.ClassVar')
         cv = ClassVar[int]
-        self.assertEqual(repr(cv), mod_name + '.ClassVar[int]')
+        self.assertEqual(repr(cv), 'typing.ClassVar[int]')
         cv = ClassVar[Employee]
-        self.assertEqual(repr(cv), mod_name + f'.ClassVar[{__name__}.Employee]')
+        self.assertEqual(repr(cv), f'typing.ClassVar[{__name__}.Employee]')
 
     def test_cannot_subclass(self):
         with self.assertRaises(TypeError):
@@ -3286,7 +3279,7 @@ class ProtocolTests(BaseTestCase):
 
         self.assertIsInstance(HasNothingButSlots(), HasX)
 
-    def test_protocols_isinstance_py36(self):
+    def test_protocols_isinstance_with_annotated_members(self):
         class APoint:
             def __init__(self, x, y, label):
                 self.x = x
@@ -4356,7 +4349,7 @@ class TypedDictTests(BaseTestCase):
         with self.assertRaises(TypeError):
             TypedDict('Hi', [('x', int)], y=int)
 
-    def test_py36_class_syntax_usage(self):
+    def test_class_syntax_usage(self):
         self.assertEqual(LabelPoint2D.__name__, 'LabelPoint2D')
         self.assertEqual(LabelPoint2D.__module__, __name__)
         self.assertEqual(LabelPoint2D.__annotations__, {'x': int, 'y': int, 'label': str})
@@ -4761,8 +4754,7 @@ class TypedDictTests(BaseTestCase):
 
         # The TypedDict constructor is not itself a TypedDict
         self.assertIs(is_typeddict(TypedDict), False)
-        if hasattr(typing, "TypedDict"):
-            self.assertIs(is_typeddict(typing.TypedDict), False)
+        self.assertIs(is_typeddict(typing.TypedDict), False)
 
     def test_is_typeddict_against_typeddict_from_typing(self):
         Point = typing.TypedDict('Point', {'x': int, 'y': int})
@@ -5429,17 +5421,13 @@ class TypedDictTests(BaseTestCase):
 class AnnotatedTests(BaseTestCase):
 
     def test_repr(self):
-        if hasattr(typing, 'Annotated'):
-            mod_name = 'typing'
-        else:
-            mod_name = "typing_extensions"
         self.assertEqual(
             repr(Annotated[int, 4, 5]),
-            mod_name + ".Annotated[int, 4, 5]"
+            "typing.Annotated[int, 4, 5]"
         )
         self.assertEqual(
             repr(Annotated[List[int], 4, 5]),
-            mod_name + ".Annotated[typing.List[int], 4, 5]"
+            "typing.Annotated[typing.List[int], 4, 5]"
         )
 
     def test_flatten(self):
@@ -5747,11 +5735,11 @@ class GetTypeHintsTests(BaseTestCase):
 
 class TypeAliasTests(BaseTestCase):
     def test_canonical_usage_with_variable_annotation(self):
-        ns = {}
-        exec('Alias: TypeAlias = Employee', globals(), ns)
+        class Namespace:
+            Alias: TypeAlias = Employee
 
-    def test_canonical_usage_with_type_comment(self):
-        Alias: TypeAlias = Employee  # noqa: F841
+        self.assertIs(Namespace.Alias, Employee)
+        self.assertIs(Namespace.__annotations__["Alias"], TypeAlias)
 
     def test_cannot_instantiate(self):
         with self.assertRaises(TypeError):
@@ -5778,10 +5766,7 @@ class TypeAliasTests(BaseTestCase):
                 pass
 
     def test_repr(self):
-        if hasattr(typing, 'TypeAlias'):
-            self.assertEqual(repr(TypeAlias), 'typing.TypeAlias')
-        else:
-            self.assertEqual(repr(TypeAlias), 'typing_extensions.TypeAlias')
+        self.assertEqual(repr(TypeAlias), 'typing.TypeAlias')
 
     def test_cannot_subscript(self):
         with self.assertRaises(TypeError):
@@ -5813,7 +5798,7 @@ class ParamSpecTests(BaseTestCase):
         # On other versions we use typing.ParamSpec, but it is not aware of
         # infer_variance=. Not worth creating our own version of ParamSpec
         # for this.
-        if hasattr(typing, 'TypeAliasType') or not hasattr(typing, 'ParamSpec'):
+        if hasattr(typing, 'TypeAliasType'):
             self.assertEqual(repr(P_infer), 'P_infer')
         else:
             self.assertEqual(repr(P_infer), '~P_infer')
@@ -5846,24 +5831,21 @@ class ParamSpecTests(BaseTestCase):
         self.assertEqual(C2.__parameters__, (P, T))
 
         # Test collections.abc.Callable too.
-        # Note: no tests for Callable.__parameters__ here
-        # because types.GenericAlias Callable is hardcoded to search
-        # for tp_name "TypeVar" in C.  This was changed in 3.10.
         C3 = collections.abc.Callable[P, int]
         self.assertEqual(C3.__args__, (P, int))
+        self.assertEqual(C3.__parameters__, (P,))
         C4 = collections.abc.Callable[P, T]
         self.assertEqual(C4.__args__, (P, T))
+        self.assertEqual(C4.__parameters__, (P, T))
 
         # ParamSpec instances should also have args and kwargs attributes.
-        # Note: not in dir(P) because of __class__ hacks
         self.assertTrue(hasattr(P, 'args'))
         self.assertTrue(hasattr(P, 'kwargs'))
 
-    @skipIf((3, 10, 0) <= sys.version_info[:3] <= (3, 10, 2), "Needs https://github.com/python/cpython/issues/90834.")
+    @skipIf(sys.version_info < (3, 10, 3), "Needs https://github.com/python/cpython/issues/90834.")
     def test_args_kwargs(self):
         P = ParamSpec('P')
         P_2 = ParamSpec('P_2')
-        # Note: not in dir(P) because of __class__ hacks
         self.assertTrue(hasattr(P, 'args'))
         self.assertTrue(hasattr(P, 'kwargs'))
         self.assertIsInstance(P.args, ParamSpecArgs)
@@ -5905,17 +5887,19 @@ class ParamSpecTests(BaseTestCase):
                 self.assertEqual(G3.__args__, (int, Concatenate[int, ...]))
                 self.assertEqual(G3.__parameters__, ())
 
+                G4 = klass[int, [int, bool]]
+                self.assertEqual(G4.__args__, (int, (int, bool)))
+                self.assertEqual(G4.__parameters__, ())
+
+                G5 = klass[int, ...]
+                self.assertEqual(G5.__args__, (int, ...))
+                self.assertEqual(G5.__parameters__, ())
+
                 with self.assertRaisesRegex(
                     TypeError,
                     f"Too few arguments for {klass}"
                 ):
                     klass[int]
-
-        # The following are some valid uses cases in PEP 612 that don't work:
-        # These do not work in 3.9, _type_check blocks the list and ellipsis.
-        # G3 = X[int, [int, bool]]
-        # G4 = X[int, ...]
-        # G5 = Z[[int, str, bool]]
 
     def test_single_argument_generic(self):
         P = ParamSpec("P")
@@ -5930,6 +5914,10 @@ class ParamSpecTests(BaseTestCase):
 
         for klass in Z, ProtoZ:
             with self.subTest(klass=klass.__name__):
+                G5 = klass[[int, str, bool]]
+                self.assertEqual(G5.__args__, ((int, str, bool),))
+                self.assertEqual(G5.__parameters__, ())
+
                 G6 = klass[int, str, T]
                 self.assertEqual(G6.__args__[0], (int, str, T))
                 self.assertEqual(G6.__parameters__, (T,))
@@ -5949,15 +5937,6 @@ class ParamSpecTests(BaseTestCase):
                 # This is an invalid form but useful for testing correct substitution
                 G10 = klass[int, Concatenate[str, P]]
                 self.assertEqual(G10.__args__[0], (int, Concatenate[str, P], ))
-
-    def test_is_param_expr(self):
-        P = ParamSpec("P")
-        P_typing = typing.ParamSpec("P_typing")
-        self.assertTrue(typing_extensions._is_param_expr(P))
-        self.assertTrue(typing_extensions._is_param_expr(P_typing))
-        if hasattr(typing, "_is_param_expr"):
-            self.assertTrue(typing._is_param_expr(P))
-            self.assertTrue(typing._is_param_expr(P_typing))
 
     def test_single_argument_generic_with_parameter_expressions(self):
         P = ParamSpec("P")
@@ -6253,16 +6232,6 @@ class ConcatenateTests(BaseTestCase):
         C3 = Concatenate[str, T, P]
         self.assertEqual(C3[int, [bool]], (str, int, bool))
 
-    def test_is_param_expr(self):
-        P = ParamSpec('P')
-        concat = Concatenate[str, P]
-        typing_concat = typing.Concatenate[str, P]
-        self.assertTrue(typing_extensions._is_param_expr(concat))
-        self.assertTrue(typing_extensions._is_param_expr(typing_concat))
-        if hasattr(typing, "_is_param_expr"):
-            self.assertTrue(typing._is_param_expr(concat))
-            self.assertTrue(typing._is_param_expr(typing_concat))
-
     def test_isinstance_results_unaffected_by_presence_of_tracing_function(self):
         # See https://github.com/python/typing_extensions/issues/661
 
@@ -6313,17 +6282,13 @@ class TypeGuardTests(BaseTestCase):
         self.assertEqual(gth(foo), {'return': TypeGuard[int]})
 
     def test_repr(self):
-        if hasattr(typing, 'TypeGuard'):
-            mod_name = 'typing'
-        else:
-            mod_name = 'typing_extensions'
-        self.assertEqual(repr(TypeGuard), f'{mod_name}.TypeGuard')
+        self.assertEqual(repr(TypeGuard), 'typing.TypeGuard')
         cv = TypeGuard[int]
-        self.assertEqual(repr(cv), f'{mod_name}.TypeGuard[int]')
+        self.assertEqual(repr(cv), 'typing.TypeGuard[int]')
         cv = TypeGuard[Employee]
-        self.assertEqual(repr(cv), f'{mod_name}.TypeGuard[{__name__}.Employee]')
+        self.assertEqual(repr(cv), f'typing.TypeGuard[{__name__}.Employee]')
         cv = TypeGuard[Tuple[int]]
-        self.assertEqual(repr(cv), f'{mod_name}.TypeGuard[typing.Tuple[int]]')
+        self.assertEqual(repr(cv), 'typing.TypeGuard[typing.Tuple[int]]')
 
     def test_cannot_subclass(self):
         with self.assertRaises(TypeError):
@@ -7063,7 +7028,7 @@ class AllTests(BaseTestCase):
         te_all = set(typing_extensions.__all__)
         exceptions = {"ByteString"}
         self.assertGreaterEqual(te_all, t_all - exceptions)
-        # Deprecated, to be removed in 3.14
+        # Deprecated, to be removed in 3.17
         self.assertFalse(hasattr(typing_extensions, "ByteString"))
         # These were never included in `typing.__all__`,
         # and have been removed in Python 3.13
@@ -7332,7 +7297,7 @@ class NamedTupleTests(BaseTestCase):
                 with self.assertRaisesRegex(TypeError, 'Too many arguments'):
                     G[int, str]
 
-    def test_non_generic_subscript_py39_plus(self):
+    def test_non_generic_subscript(self):
         # For backward compatibility, subscription works
         # on arbitrary NamedTuple types.
         class Group(NamedTuple):
@@ -9459,7 +9424,6 @@ class EvaluateForwardRefTests(BaseTestCase):
             Gen = ns["Gen"]
 
         # owner=None, type_params=None
-        # NOTE: The behavior of owner=None might change in the future when ForwardRef.__owner__ is available
         with self.assertRaises(NameError):
             evaluate_forward_ref(typing.ForwardRef("Tx"))
         with self.assertRaises(NameError):
