@@ -5422,6 +5422,10 @@ class TypedDictTests(BaseTestCase):
         self.assertEqual(get_args(TD | int), (TD, int))
         self.assertEqual(get_args(int | TD), (int, TD))
 
+    def test_typeddict_non_str_typename(self):
+        with self.assertRaisesRegex(TypeError, "must be str, not int"):
+            TypedDict(3, {"a": int})
+
 class AnnotatedTests(BaseTestCase):
 
     def test_repr(self):
