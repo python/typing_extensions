@@ -402,10 +402,6 @@ jobs:
       - name: Run litestar tests with typing_extensions main branch
         working-directory: litestar
         run: |
-          # litestar's python-requires means uv won't let us add typing-extensions-latest
-          # as a requirement unless we do this
-          sed -i 's/^requires-python = ">=3.8/requires-python = ">=3.10/' pyproject.toml
-
           uv add --editable ../typing-extensions-latest
           uv sync
 

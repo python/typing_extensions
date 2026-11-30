@@ -4,9 +4,9 @@ contributors need to sign the PSF Contributor Agreement.
 # typing\_extensions
 
 The `typing_extensions` module provides a way to access new features from the standard
-library `typing` module in older versions of Python. For example, Python 3.10 adds
-`typing.TypeGuard`, but users of older versions of Python can use `typing_extensions` to
-use `TypeGuard` in their code even if they are unable to upgrade to Python 3.10.
+library `typing` module in older versions of Python. For example, Python 3.13 adds
+`typing.TypeIs`, but users of older versions of Python can use `typing_extensions` to
+use `TypeIs` in their code even if they are unable to upgrade to Python 3.13.
 
 If you contribute the runtime implementation of a new `typing` feature to CPython, you
 are encouraged to also implement the feature in `typing_extensions`. Because the runtime
