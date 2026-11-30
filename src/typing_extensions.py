@@ -456,20 +456,16 @@ else:
                 params.append(p)
         return tuple(params)
 
-    def _value_and_type_iter(params):
-        for p in params:
-            yield p, type(p)
-
     class _LiteralGenericAlias(typing._GenericAlias, _root=True):
         def __eq__(self, other):
             if not isinstance(other, _LiteralGenericAlias):
                 return NotImplemented
-            these_args_deduped = set(_value_and_type_iter(self.__args__))
-            other_args_deduped = set(_value_and_type_iter(other.__args__))
+            these_args_deduped = set(typing._value_and_type_iter(self.__args__))
+            other_args_deduped = set(typing._value_and_type_iter(other.__args__))
             return these_args_deduped == other_args_deduped
 
         def __hash__(self):
-            return hash(frozenset(_value_and_type_iter(self.__args__)))
+            return hash(frozenset(typing._value_and_type_iter(self.__args__)))
 
     class _LiteralForm(_ExtensionsSpecialForm, _root=True):
         def __init__(self, doc: str):
@@ -482,22 +478,12 @@ else:
 
             parameters = _flatten_literal_params(parameters)
 
-            val_type_pairs = list(_value_and_type_iter(parameters))
+            val_type_pairs = list(typing._value_and_type_iter(parameters))
             try:
-                deduped_pairs = set(val_type_pairs)
+                parameters = tuple(p for p, _ in typing._deduplicate(val_type_pairs))
             except TypeError:
                 # unhashable parameters
                 pass
-            else:
-                # similar logic to typing._deduplicate on Python 3.9+
-                if len(deduped_pairs) < len(val_type_pairs):
-                    new_parameters = []
-                    for pair in val_type_pairs:
-                        if pair in deduped_pairs:
-                            new_parameters.append(pair[0])
-                            deduped_pairs.remove(pair)
-                    assert not deduped_pairs, deduped_pairs
-                    parameters = tuple(new_parameters)
 
             return _LiteralGenericAlias(self, parameters)
 
@@ -647,12 +633,11 @@ else:
                 )
             return self.copy_with(params)
 
-    _NoneType = type(None)
     Generator = _SpecialGenericAlias(
-        collections.abc.Generator, 3, defaults=(_NoneType, _NoneType)
+        collections.abc.Generator, 3, defaults=(_types.NoneType, _types.NoneType)
     )
     AsyncGenerator = _SpecialGenericAlias(
-        collections.abc.AsyncGenerator, 2, defaults=(_NoneType,)
+        collections.abc.AsyncGenerator, 2, defaults=(_types.NoneType,)
     )
     ContextManager = _SpecialGenericAlias(
         contextlib.AbstractContextManager,
@@ -1114,13 +1099,11 @@ if _NEEDS_SINGLETONMETA:
     del SingletonMeta
 
 
-# Update this to something like >=3.13.0b1 if and when
+# Update this to a `sys.version_info` check or similar if and when
 # PEP 764 is implemented in CPython
 _PEP_764_IMPLEMENTED = False
 
 if _PEP_764_IMPLEMENTED:
-    # The standard library TypedDict in Python 3.9.0/1 does not honour the "total"
-    # keyword with old-style TypedDict().  See https://bugs.python.org/issue42059
     # The standard library TypedDict below Python 3.11 does not store runtime
     # information about optional and required keys when using Required or NotRequired.
     # Generic TypedDicts are also impossible using typing.TypedDict on Python <3.11.
@@ -1525,10 +1508,10 @@ else:
 
 if hasattr(typing, "ReadOnly"):  # 3.13+
     get_type_hints = typing.get_type_hints
-else:  # <=3.13
+else:  # <=3.12
     # replaces _strip_annotations()
     def _strip_extras(t):
-        """Strips Annotated, Required and NotRequired from a given type."""
+        """Strips Annotated, Required, NotRequired and ReadOnly from a given type."""
         if isinstance(t, typing._AnnotatedAlias):
             return _strip_extras(t.__origin__)
         if hasattr(t, "__origin__") and t.__origin__ in (Required, NotRequired, ReadOnly):
@@ -1555,9 +1538,8 @@ else:  # <=3.13
         """Return type hints for an object.
 
         This is often the same as obj.__annotations__, but it handles
-        forward references encoded as string literals, adds Optional[t] if a
-        default value equal to None is set and recursively replaces all
-        'Annotated[T, ...]', 'Required[T]' or 'NotRequired[T]' with 'T'
+        forward references encoded as string literals and recursively replaces
+        'Annotated[T, ...]', 'Required[T]', 'NotRequired[T]' and 'ReadOnly[T]' with 'T'
         (unless 'include_extras=True').
 
         The argument may be a module, class, method, or function. The annotations
@@ -1593,14 +1575,12 @@ else:  # <=3.13
             return hint
         return {k: _strip_extras(t) for k, t in hint.items()}
 
-    _NoneType = type(None)
-
     def _could_be_inserted_optional(t):
         """detects Union[..., None] pattern"""
         if not isinstance(t, typing._UnionGenericAlias):
             return False
         # Assume if last argument is not None they are user defined
-        if t.__args__[-1] is not _NoneType:
+        if t.__args__[-1] is not _types.NoneType:
             return False
         return True
 
@@ -1625,7 +1605,7 @@ else:  # <=3.13
             original_value = original_hints[name]
             # value=NoneType should have caused a skip above but check for safety
             if original_value is None:
-                original_value = _NoneType
+                original_value = _types.NoneType
             # Forward reference
             if isinstance(original_value, str):
                 if globalns is None:
@@ -1734,10 +1714,7 @@ ParamSpecKwargs = typing.ParamSpecKwargs
 
 if _PEP_696_IMPLEMENTED:
     from typing import ParamSpec
-
-# 3.10+
 else:
-
     # Add default parameter - PEP 696
     class ParamSpec(metaclass=_TypeVarLikeMeta):
         """Parameter specification."""
@@ -1748,7 +1725,7 @@ else:
                     covariant=False, contravariant=False,
                     infer_variance=False, default=NoDefault):
             if hasattr(typing, "TypeAliasType"):
-                # PEP 695 implemented, can pass infer_variance to typing.TypeVar
+                # PEP 695 implemented, can pass `infer_variance` to `typing.ParamSpec`
                 paramspec = typing.ParamSpec(name, bound=bound,
                                              covariant=covariant,
                                              contravariant=contravariant,
@@ -1785,11 +1762,11 @@ else:
             raise TypeError(f"type '{__name__}.ParamSpec' is not an acceptable base type")
 
 
-_ConcatenateGenericAlias = typing._ConcatenateGenericAlias
-
-# 3.10
-if sys.version_info < (3, 11):
-
+# Python 3.11 added support for ellipsis in `Concatenate`.
+# Breakpoint: https://github.com/python/cpython/pull/30969
+if sys.version_info >= (3, 11):
+    Concatenate = typing.Concatenate
+else:
     class _ConcatenateGenericAlias(typing._ConcatenateGenericAlias, _root=True):
         # needed for checks in collections.abc.Callable to accept this class
         __module__ = "typing"
@@ -1807,42 +1784,9 @@ if sys.version_info < (3, 11):
         def __getitem__(self, args):
             value = super().__getitem__(args)
             if isinstance(value, tuple) and any(_is_unpack(t) for t in value):
-                return tuple(_unpack_args(*(n for n in value)))
+                return tuple(_unpack_args(*value))
             return value
 
-
-# <=3.10
-def _create_concatenate_alias(origin, parameters):
-    if sys.version_info >= (3, 10, 3):
-        return _ConcatenateGenericAlias(origin, parameters,
-                                        _typevar_types=(TypeVar, ParamSpec),
-                                        _paramspec_tvars=True)
-    else:
-        return _ConcatenateGenericAlias(origin, parameters)
-
-
-# <=3.10
-@typing._tp_cache
-def _concatenate_getitem(self, parameters):
-    if parameters == ():
-        raise TypeError("Cannot take a Concatenate of no types.")
-    if not isinstance(parameters, tuple):
-        parameters = (parameters,)
-    if not (parameters[-1] is ... or isinstance(parameters[-1], ParamSpec)):
-        raise TypeError("The last parameter to Concatenate should be a "
-                        "ParamSpec variable or ellipsis.")
-    msg = "Concatenate[arg, ...]: each arg must be a type."
-    parameters = (*(typing._type_check(p, msg) for p in parameters[:-1]),
-                    parameters[-1])
-    return _create_concatenate_alias(self, parameters)
-
-
-# 3.11+; Concatenate does not accept ellipsis in 3.10
-# Breakpoint: https://github.com/python/cpython/pull/30969
-if sys.version_info >= (3, 11):
-    Concatenate = typing.Concatenate
-# <=3.10
-else:
     @_ExtensionsSpecialForm
     def Concatenate(self, parameters):
         """Used in conjunction with ``ParamSpec`` and ``Callable`` to represent a
@@ -1855,7 +1799,22 @@ else:
 
         See PEP 612 for detailed information.
         """
-        return _concatenate_getitem(self, parameters)
+        if parameters == ():
+            raise TypeError("Cannot take a Concatenate of no types.")
+        if not isinstance(parameters, tuple):
+            parameters = (parameters,)
+        if not (parameters[-1] is ... or isinstance(parameters[-1], ParamSpec)):
+            raise TypeError("The last parameter to Concatenate should be a "
+                            "ParamSpec variable or ellipsis.")
+        msg = "Concatenate[arg, ...]: each arg must be a type."
+        parameters = (*(typing._type_check(p, msg) for p in parameters[:-1]),
+                      parameters[-1])
+        if sys.version_info >= (3, 10, 3):
+            return _ConcatenateGenericAlias(
+                self, parameters,
+                _typevar_types=(TypeVar, ParamSpec), _paramspec_tvars=True
+            )
+        return _ConcatenateGenericAlias(self, parameters)
 
 
 TypeGuard = typing.TypeGuard
@@ -1908,7 +1867,7 @@ else:
         return typing._GenericAlias(self, (item,))
 
 
-# 3.15+?
+# 3.15+
 if hasattr(typing, 'TypeForm'):
     TypeForm = typing.TypeForm
 # <=3.14
@@ -2698,19 +2657,6 @@ else:
                 )
 
 
-def _is_param_expr(arg):
-    return arg is ... or isinstance(
-        arg,
-        (
-            tuple,
-            list,
-            ParamSpec,
-            _ConcatenateGenericAlias,
-            typing._ConcatenateGenericAlias,
-        ),
-    )
-
-
 # We have to do some monkey patching to deal with the dual nature of
 # Unpack/TypeVarTuple:
 # - We want Unpack to be a kind of TypeVar so it gets accepted in
@@ -2718,61 +2664,7 @@ def _is_param_expr(arg):
 # - We want it to *not* be treated as a TypeVar for the purposes of
 #   counting generic parameters, so that when we subscript a generic,
 #   the runtime doesn't try to substitute the Unpack with the subscripted type.
-if not hasattr(typing, "TypeVarTuple"):
-    def _check_generic(cls, parameters, elen=_marker):
-        """Check correct count for parameters of a generic cls (internal helper).
-
-        This gives a nice error message in case of count mismatch.
-        """
-        # If substituting a single ParamSpec with multiple arguments
-        # we do not check the count
-        if (inspect.isclass(cls) and issubclass(cls, typing.Generic)
-            and len(cls.__parameters__) == 1
-            and isinstance(cls.__parameters__[0], ParamSpec)
-            and parameters
-            and not _is_param_expr(parameters[0])
-        ):
-            # Generic modifies parameters variable, but here we cannot do this
-            return
-
-        if not elen:
-            raise TypeError(f"{cls} is not a generic class")
-        if elen is _marker:
-            if not hasattr(cls, "__parameters__") or not cls.__parameters__:
-                raise TypeError(f"{cls} is not a generic class")
-            elen = len(cls.__parameters__)
-        alen = len(parameters)
-        if alen != elen:
-            expect_val = elen
-            if hasattr(cls, "__parameters__"):
-                parameters = [p for p in cls.__parameters__ if not _is_unpack(p)]
-                num_tv_tuples = sum(isinstance(p, TypeVarTuple) for p in parameters)
-                if (num_tv_tuples > 0) and (alen >= elen - num_tv_tuples):
-                    return
-
-                # deal with TypeVarLike defaults
-                # required TypeVarLikes cannot appear after a defaulted one.
-                if alen < elen:
-                    # since we validate TypeVarLike default in _collect_type_vars
-                    # or _collect_parameters we can safely check parameters[alen]
-                    if (
-                        getattr(parameters[alen], '__default__', NoDefault)
-                        is not NoDefault
-                    ):
-                        return
-
-                    num_default_tv = sum(getattr(p, '__default__', NoDefault)
-                                         is not NoDefault for p in parameters)
-
-                    elen -= num_default_tv
-
-                    expect_val = f"at least {elen}"
-
-            raise TypeError(f"Too {'many' if alen > elen else 'few'} arguments"
-                            f" for {cls}; actual {alen}, expected {expect_val}")
-else:
-    # Python 3.11+
-
+if not _PEP_696_IMPLEMENTED:
     def _check_generic(cls, parameters, elen):
         """Check correct count for parameters of a generic cls (internal helper).
 
@@ -2786,6 +2678,11 @@ else:
             if hasattr(cls, "__parameters__"):
                 parameters = [p for p in cls.__parameters__ if not _is_unpack(p)]
 
+                if sys.version_info < (3, 11):
+                    num_tv_tuples = sum(isinstance(p, TypeVarTuple) for p in parameters)
+                    if (num_tv_tuples > 0) and (alen >= elen - num_tv_tuples):
+                        return
+
                 # deal with TypeVarLike defaults
                 # required TypeVarLikes cannot appear after a defaulted one.
                 if alen < elen:
@@ -2807,7 +2704,6 @@ else:
             raise TypeError(f"Too {'many' if alen > elen else 'few'} arguments"
                             f" for {cls}; actual {alen}, expected {expect_val}")
 
-if not _PEP_696_IMPLEMENTED:
     typing._check_generic = _check_generic
 
 
@@ -3367,37 +3263,9 @@ else:
         def __repr__(self) -> str:
             return self.__name__
 
-        if sys.version_info < (3, 11):
-            def _check_single_param(self, param, recursion=0):
-                # Allow [], [int], [int, str], [int, ...], [int, T]
-                if param is ...:
-                    return ...
-                if param is None:
-                    return None
-                if isinstance(param, list) and recursion == 0:
-                    return [self._check_single_param(arg, recursion+1)
-                            for arg in param]
-                return typing._type_check(
-                        param, f'Subscripting {self.__name__} requires a type.'
-                    )
-
-        def _check_parameters(self, parameters):
-            if sys.version_info < (3, 11):
-                return tuple(
-                    self._check_single_param(item)
-                    for item in parameters
-                )
-            return tuple(typing._type_check(
-                        item, f'Subscripting {self.__name__} requires a type.'
-                    )
-                    for item in parameters
-            )
-
         def __getitem__(self, parameters):
             if not self.__type_params__:
                 raise TypeError("Only generic type aliases are subscriptable")
-            if not isinstance(parameters, tuple):
-                parameters = (parameters,)
             return _types.GenericAlias(self, parameters)
 
         def __reduce__(self):
@@ -3688,10 +3556,7 @@ else:
         if owner is None:
             owner = getattr(forward_ref, "__owner__", None)
 
-        if (
-            globals is None
-            and getattr(forward_ref, "__forward_module__", None) is not None
-        ):
+        if globals is None and forward_ref.__forward_module__ is not None:
             globals = getattr(
                 sys.modules.get(forward_ref.__forward_module__, None), "__dict__", None
             )
@@ -3806,7 +3671,7 @@ else:
 
         # Recursively evaluate the type
         if isinstance(value, ForwardRef):
-            if getattr(value, "__forward_module__", True) is not None:
+            if value.__forward_module__ is not None:
                 globals = None
             return evaluate_forward_ref(
                 value,
