@@ -31,11 +31,11 @@ jobs:
           persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e  # v10.3.2
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0
         with:
           # renovate: datasource=github-release-attachments depName=astral-sh/uv
-          version: "0.13.6"
-          checksum: "f29c3e94ffabd7e6f3ba521dba169a9b7ec12100bf3257087f0f24f6123f3645"
+          version: "0.13.9"
+          checksum: "a7fbaff2b9a271d85c1bdb540941090fd1ce011797b4abeb48e4dcd39c2471d5"
           python-version: "3.14"
 
       - name: Build docs in nitpicky mode
@@ -142,7 +142,7 @@ jobs:
           && (github.event_name == 'push' || github.event_name == 'pull_request')
         with:
           # renovate: datasource=github-releases depName=codecov/codecov-cli
-          version: "v11.3.1"
+          version: "v11.3.2"
           use_oidc: true
           flags: ${{ matrix.python-version }}
           directory: src
