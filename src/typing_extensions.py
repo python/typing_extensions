@@ -3677,7 +3677,7 @@ else:
                 value,
                 globals=globals,
                 locals=locals,
-                 type_params=type_params, owner=owner,
+                type_params=type_params, owner=owner,
                 _recursive_guard=_recursive_guard, format=format
             )
         if sys.version_info < (3, 12, 5) and type_params:
