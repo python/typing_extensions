@@ -5636,6 +5636,26 @@ class GetTypeHintsTests(BaseTestCase):
             BA2
         )
 
+    def test_get_type_hints_lone_stringified_classvar(self):
+        # Regression test for https://github.com/python/typing_extensions/issues/643
+        # On Python 3.9 and 3.10, get_type_hints() raised TypeError for a
+        # lone stringified ClassVar (or Final) annotation on a class.
+        class Parent:
+            parent: "ClassVar" = 1
+
+        class Child(Parent):
+            child: "typing.ClassVar" = 2
+
+        self.assertEqual(
+            get_type_hints(Child, globals()),
+            {"parent": ClassVar, "child": typing.ClassVar},
+        )
+
+        class WithFinal:
+            x: "Final" = 5
+
+        self.assertEqual(get_type_hints(WithFinal), {"x": Final})
+
     @skipUnless(TYPING_3_11_0, "TODO: evaluate nested forward refs in Python < 3.11")
     def test_get_type_hints_genericalias(self):
         def foobar(x: list['X']): ...
