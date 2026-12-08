@@ -1565,9 +1565,67 @@ else:  # <=3.12
         - If two dict arguments are passed, they specify globals and
           locals, respectively.
         """
-        hint = typing.get_type_hints(
-            obj, globalns=globalns, localns=localns, include_extras=True
-        )
+        if (
+            sys.version_info < (3, 11)
+            and isinstance(obj, type)
+            and not getattr(obj, '__no_type_check__', None)
+        ):
+            # Backport of the class-aware evaluation from CPython 3.11
+            # (https://github.com/python/cpython/issues/90711): on 3.9 and
+            # 3.10, typing.get_type_hints() rejects a lone stringified
+            # ClassVar (or Final) annotation, because ForwardRef does not
+            # allow bare special forms there. Evaluate class annotations
+            # ourselves, keeping a bare ClassVar or Final as-is.
+            hint = {}
+            for base in reversed(obj.__mro__):
+                if globalns is None:
+                    base_globals = getattr(
+                        sys.modules.get(base.__module__, None), '__dict__', {}
+                    )
+                else:
+                    base_globals = globalns
+                annotations = base.__dict__.get('__annotations__', {})
+                if isinstance(annotations, _types.GetSetDescriptorType):
+                    annotations = {}
+                base_locals = dict(vars(base)) if localns is None else localns
+                if localns is None and globalns is None:
+                    # This is surprising, but required. Before Python 3.10,
+                    # get_type_hints only evaluated the globalns of a class.
+                    # To maintain backwards compatibility, reverse the
+                    # globalns and localns order so that eval() looks into
+                    # *base_globals* first rather than *base_locals*.
+                    # This only affects ForwardRefs.
+                    base_globals, base_locals = base_locals, base_globals
+                for name, value in annotations.items():
+                    if value is None:
+                        value = type(None)
+                    elif isinstance(value, str):
+                        try:
+                            evaluated = eval(value, base_globals, base_locals)
+                        except Exception:
+                            evaluated = None
+                        if evaluated is ClassVar or evaluated is Final:
+                            value = evaluated
+                        elif _FORWARD_REF_HAS_CLASS:
+                            # 3.10.1+ and some 3.9 versions: ForwardRef
+                            # accepts is_class, which is needed so that
+                            # e.g. a stringified "ClassVar[int]" evaluates.
+                            value = ForwardRef(
+                                value, is_argument=False, is_class=True
+                            )
+                        else:
+                            # 3.9.0-3.9.6 and 3.10.0: ForwardRef has no
+                            # is_class parameter, and its _evaluate calls
+                            # _type_check with is_argument=False, so a
+                            # stringified "ClassVar[int]" evaluates fine.
+                            value = ForwardRef(value, is_argument=False)
+                    hint[name] = typing._eval_type(
+                        value, base_globals, base_locals
+                    )
+        else:
+            hint = typing.get_type_hints(
+                obj, globalns=globalns, localns=localns, include_extras=True
+            )
         # Breakpoint: https://github.com/python/cpython/pull/30304
         if sys.version_info < (3, 11):
             _clean_optional(obj, hint, globalns, localns)

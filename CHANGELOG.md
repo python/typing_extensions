@@ -1,5 +1,10 @@
 # Unreleased
 
+- Fix `get_type_hints()` raising `TypeError` for a lone stringified
+  `ClassVar` (or `Final`) annotation on a class on Python 3.9 and 3.10.
+  Backport of the fix in CPython for 3.11 and up
+  (https://github.com/python/cpython/issues/90711).
+  Patch by Vedant Saruk.
 - Drop support for Python 3.9.
 - Raise a clearer `TypeError` when a non-string name is passed to the functional
   `TypedDict()` syntax.
