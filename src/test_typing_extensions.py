@@ -7730,6 +7730,16 @@ class TypeVarLikeDefaultsTests(BaseTestCase):
         class A(Generic[T]): ...
         self.assertEqual(Optional[T].__args__, (T, type(None)))
 
+    def test_protocol_specialization_with_defaulted_typevar(self):
+        T1 = TypeVar("T1")
+        T2 = TypeVar("T2", default=object)
+
+        class A(Protocol[T1]): ...
+
+        class B(A[T2], Protocol[T1, T2]): ...
+
+        self.assertEqual(B[str].__args__, (str,))
+
     def test_typevar_none(self):
         U = typing_extensions.TypeVar('U')
         U_None = typing_extensions.TypeVar('U_None', default=None)

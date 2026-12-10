@@ -2684,22 +2684,18 @@ if not _PEP_696_IMPLEMENTED:
                         return
 
                 # deal with TypeVarLike defaults
-                # required TypeVarLikes cannot appear after a defaulted one.
+                # A default can only fill trailing missing parameters, so the
+                # number of required parameters determines the minimum arity.
                 if alen < elen:
-                    # since we validate TypeVarLike default in _collect_type_vars
-                    # or _collect_parameters we can safely check parameters[alen]
-                    if (
-                        getattr(parameters[alen], '__default__', NoDefault)
-                        is not NoDefault
-                    ):
-                        return
-
                     num_default_tv = sum(getattr(p, '__default__', NoDefault)
                                          is not NoDefault for p in parameters)
 
                     elen -= num_default_tv
 
                     expect_val = f"at least {elen}"
+
+                    if alen >= elen:
+                        return
 
             raise TypeError(f"Too {'many' if alen > elen else 'few'} arguments"
                             f" for {cls}; actual {alen}, expected {expect_val}")
