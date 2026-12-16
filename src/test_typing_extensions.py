@@ -5301,11 +5301,11 @@ class TypedDictTests(BaseTestCase):
             class TD(TypedDict, closed=True, extra_items=range):
                 x: str
 
-    @skipUnless(TYPING_3_15_0)
+    @skipUnless(TYPING_3_15_0, "Signature changed in 3.15")
     def test_typed_dict_signature_315(self):
         self.assertEqual(inspect.signature(TypedDict), inspect.signature(typing.TypedDict))
 
-    @skipIf(TYPING_3_15_0)
+    @skipIf(TYPING_3_15_0, "Signature changed in 3.15")
     def test_typed_dict_signature_old(self):
         self.assertListEqual(
             list(inspect.signature(TypedDict).parameters),
