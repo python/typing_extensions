@@ -4980,6 +4980,18 @@ class TypedDictTests(BaseTestCase):
         S = TypeVar("S")
         class T4(TypedDict, Generic[S]): pass
 
+        for klass in T1, T2, T3, T4:
+            self._check_empty_typeddict(klass)
+
+    @skipUnless(TYPING_3_15_0, "fields became required in 3.15")
+    def test_required_fields(self):
+        with self.assertRaises(TypeError):
+            TypedDict("TD")
+        with self.assertRaises(TypeError):
+            TypedDict("TD", None)
+
+    @skipIf(TYPING_3_15_0, "fields became required in 3.15")
+    def test_deprecated_fields(self):
         expected_warning = re.escape(
             "Failing to pass a value for the 'fields' parameter is deprecated "
             "and will be disallowed in Python 3.15. "
@@ -5000,12 +5012,15 @@ class TypedDictTests(BaseTestCase):
         with self.assertWarnsRegex(DeprecationWarning, fr"^{expected_warning}$"):
             T6 = TypedDict('T6', None)
 
-        for klass in T1, T2, T3, T4, T5, T6:
-            with self.subTest(klass=klass.__name__):
-                self.assertEqual(klass.__annotations__, {})
-                self.assertEqual(klass.__required_keys__, set())
-                self.assertEqual(klass.__optional_keys__, set())
-                self.assertIsInstance(klass(), dict)
+        self._check_empty_typeddict(T5)
+        self._check_empty_typeddict(T6)
+
+    def _check_empty_typeddict(self, klass):
+        with self.subTest(klass=klass.__name__):
+            self.assertEqual(klass.__annotations__, {})
+            self.assertEqual(klass.__required_keys__, set())
+            self.assertEqual(klass.__optional_keys__, set())
+            self.assertIsInstance(klass(), dict)
 
     def test_readonly_inheritance(self):
         class Base1(TypedDict):
@@ -5286,7 +5301,12 @@ class TypedDictTests(BaseTestCase):
             class TD(TypedDict, closed=True, extra_items=range):
                 x: str
 
-    def test_typed_dict_signature(self):
+    @skipUnless(TYPING_3_15_0, "Signature changed in 3.15")
+    def test_typed_dict_signature_315(self):
+        self.assertEqual(inspect.signature(TypedDict), inspect.signature(typing.TypedDict))
+
+    @skipIf(TYPING_3_15_0, "Signature changed in 3.15")
+    def test_typed_dict_signature_old(self):
         self.assertListEqual(
             list(inspect.signature(TypedDict).parameters),
             ['typename', 'fields', 'total', 'closed', 'extra_items', 'kwargs']
