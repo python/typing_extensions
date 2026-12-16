@@ -651,9 +651,9 @@ Special typing primitives
       When using the functional syntax to create a TypedDict class, failing to
       pass a value to the 'fields' parameter (``TD = TypedDict("TD")``) is
       deprecated. Passing ``None`` to the 'fields' parameter
-      (``TD = TypedDict("TD", None)``) is also deprecated. Both will be
-      disallowed in Python 3.15. To create a TypedDict class with 0 fields,
-      use ``class TD(TypedDict): pass`` or ``TD = TypedDict("TD", {})``.
+      (``TD = TypedDict("TD", None)``) is also deprecated. On Python 3.15
+      and later, both forms raise :exc:`TypeError`. To create a TypedDict class
+      with 0 fields, use ``class TD(TypedDict): pass`` or ``TD = TypedDict("TD", {})``.
 
    .. versionchanged:: 4.9.0
 

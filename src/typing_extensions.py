@@ -1331,7 +1331,7 @@ else:
                 f"not {type(typename).__name__}"
             )
 
-        if fields is _marker or fields is None:
+        if sys.version_info < (3, 15) and (fields is _marker or fields is None):
             if fields is _marker:
                 deprecated_thing = (
                     "Failing to pass a value for the 'fields' parameter"
@@ -1383,26 +1383,46 @@ else:
         return td
 
     class _TypedDictSpecialForm(_SpecialForm, _root=True):
-        def __call__(
-            self,
-            typename,
-            fields=_marker,
-            /,
-            *,
-            total=True,
-            closed=None,
-            extra_items=NoExtraItems,
-            **kwargs
-        ):
-            return _create_typeddict(
+        if sys.version_info >= (3, 15):
+            def __call__(
+                self,
                 typename,
                 fields,
-                typing_is_inline=False,
-                total=total,
-                closed=closed,
-                extra_items=extra_items,
-                **kwargs,
-            )
+                /,
+                *,
+                total=True,
+                closed=None,
+                extra_items=NoExtraItems,
+            ):
+                return _create_typeddict(
+                    typename,
+                    fields,
+                    typing_is_inline=False,
+                    total=total,
+                    closed=closed,
+                    extra_items=extra_items,
+                )
+        else:
+            def __call__(
+                self,
+                typename,
+                fields=_marker,
+                /,
+                *,
+                total=True,
+                closed=None,
+                extra_items=NoExtraItems,
+                **kwargs
+            ):
+                return _create_typeddict(
+                    typename,
+                    fields,
+                    typing_is_inline=False,
+                    total=total,
+                    closed=closed,
+                    extra_items=extra_items,
+                    **kwargs,
+                )
 
         def __mro_entries__(self, bases):
             return (_TypedDict,)

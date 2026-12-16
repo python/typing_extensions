@@ -1,5 +1,8 @@
 # Unreleased
 
+- On Python 3.15 and later, omitting `fields` or passing `None` to
+  `TypedDict()` now raises `TypeError`, matching `typing.TypedDict`.
+  Pass `{}` to create an empty `TypedDict`.
 - Drop support for Python 3.9.
 - Raise a clearer `TypeError` when a non-string name is passed to the functional
   `TypedDict()` syntax.
