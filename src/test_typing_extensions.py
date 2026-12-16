@@ -5301,14 +5301,16 @@ class TypedDictTests(BaseTestCase):
             class TD(TypedDict, closed=True, extra_items=range):
                 x: str
 
-    def test_typed_dict_signature(self):
-        if TYPING_3_15_0:
-            self.assertEqual(inspect.signature(TypedDict), inspect.signature(typing.TypedDict))
-        else:
-            self.assertListEqual(
-                list(inspect.signature(TypedDict).parameters),
-                ['typename', 'fields', 'total', 'closed', 'extra_items', 'kwargs']
-            )
+    @skipUnless(TYPING_3_15_0)
+    def test_typed_dict_signature_315(self):
+        self.assertEqual(inspect.signature(TypedDict), inspect.signature(typing.TypedDict))
+
+    @skipIf(TYPING_3_15_0)
+    def test_typed_dict_signature_old(self):
+        self.assertListEqual(
+            list(inspect.signature(TypedDict).parameters),
+            ['typename', 'fields', 'total', 'closed', 'extra_items', 'kwargs']
+        )
 
     def test_inline_too_many_arguments(self):
         with self.assertRaises(TypeError):
